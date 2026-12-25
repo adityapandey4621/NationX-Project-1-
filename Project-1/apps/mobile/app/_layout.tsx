@@ -5,8 +5,10 @@ import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { OfflineBanner } from "../src/components/states";
 import { Text } from "../src/components/ui";
+import { InAppUpdateNotifier } from "../src/components/UpdateModal";
 import { configResult } from "../src/config";
 import { SessionProvider } from "../src/state/session";
+import { GroceryCartProvider } from "../src/state/grocery-cart";
 import { persister, queryClient, shouldPersist } from "../src/state/query-client";
 import { useColors } from "../src/theme";
 
@@ -41,19 +43,25 @@ export default function RootLayout() {
       }}
     >
       <SessionProvider>
-        <StatusBar style="auto" />
-        <SafeAreaView edges={["top"]} style={{ backgroundColor: c.bg }}>
-          <OfflineBanner />
-        </SafeAreaView>
-        <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="shop/[slug]" options={{ title: "" }} />
-          <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
-          <Stack.Screen name="sign-up" options={{ title: "Create account" }} />
-          <Stack.Screen name="requests/index" options={{ title: "My requests" }} />
-          <Stack.Screen name="requests/track" options={{ title: "Track a request" }} />
-          <Stack.Screen name="merchant" options={{ headerShown: false }} />
-        </Stack>
+        <GroceryCartProvider>
+          <StatusBar style="auto" />
+          <SafeAreaView edges={["top"]} style={{ backgroundColor: c.bg }}>
+            <OfflineBanner />
+          </SafeAreaView>
+          <InAppUpdateNotifier />
+          <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="shop/[slug]" options={{ title: "" }} />
+            <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
+            <Stack.Screen name="sign-up" options={{ title: "Create account" }} />
+            <Stack.Screen name="requests/index" options={{ title: "My requests" }} />
+            <Stack.Screen name="requests/track" options={{ title: "Track a request" }} />
+            <Stack.Screen name="stores/compare" options={{ title: "Compare Stores" }} />
+            <Stack.Screen name="orders/new" options={{ title: "Checkout & Delivery" }} />
+            <Stack.Screen name="orders/track-sample" options={{ title: "Live Delivery Tracking" }} />
+            <Stack.Screen name="merchant" options={{ headerShown: false }} />
+          </Stack>
+        </GroceryCartProvider>
       </SessionProvider>
     </PersistQueryClientProvider>
   );

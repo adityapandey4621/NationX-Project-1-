@@ -21,13 +21,14 @@ export default function TabsLayout() {
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.muted,
         tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border, height: 60, paddingBottom: 6 },
-        tabBarLabelStyle: { fontSize: 12 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: icon("home-outline") }} />
+      <Tabs.Screen name="index" options={{ title: "Explore", tabBarIcon: icon("home-outline") }} />
+      <Tabs.Screen name="grocery" options={{ href: null, title: "Quick Grocery" }} />
       <Tabs.Screen name="search" options={{ title: "Search", tabBarIcon: icon("search-outline") }} />
-      <Tabs.Screen name="help" options={{ title: "Find it", tabBarIcon: icon("help-buoy-outline") }} />
-      <Tabs.Screen name="shop" options={{ title: merchant ? "My shop" : "Sell", tabBarIcon: icon("storefront-outline") }} />
+      <Tabs.Screen name="help" options={{ title: "Find It", tabBarIcon: icon("help-buoy-outline") }} />
+      <Tabs.Screen name="shop" options={{ title: merchant ? "My Shop" : "Sell", tabBarIcon: icon("storefront-outline") }} />
       <Tabs.Screen name="account" options={{ title: "Account", tabBarIcon: icon("person-outline") }} />
     </Tabs>
   );

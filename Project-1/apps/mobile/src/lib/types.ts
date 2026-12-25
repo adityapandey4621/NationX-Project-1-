@@ -172,3 +172,83 @@ export interface MyBusiness {
   role: "owner" | "manager" | "employee";
   business: { id: string; name: string; shops: ManagedShop[] };
 }
+
+
+// ============================================================================
+// NationX Project-2 (Shared Delivery) & Project-3 (Grocery & Wholesale) Models
+// ============================================================================
+
+export interface BulkTier {
+  min_quantity: number;
+  discount_percentage: number;
+  unit_price: number;
+  label?: string;
+}
+
+export interface GroceryProduct {
+  id: string;
+  name: string;
+  name_te?: string | null;
+  category: string;
+  category_slug?: string;
+  unit: string;
+  mrp: number;
+  price: number;
+  stock_count: number;
+  effective_stock_status: StockLabel;
+  image_url?: string | null;
+  bulk_tiers?: BulkTier[];
+  shop_id: string;
+  shop_name: string;
+  storefront_slug?: string;
+  locality_name?: string;
+}
+
+export interface StorePriceQuote {
+  shop_id: string;
+  shop_name: string;
+  locality_name: string;
+  distance_km?: number;
+  estimated_delivery_mins: number;
+  item_price: number;
+  in_stock: boolean;
+}
+
+export type DeliverySpeed = "express" | "eco_batch";
+
+export interface DeliveryEstimate {
+  speed: DeliverySpeed;
+  label: string;
+  estimated_mins: number;
+  fee_inr: number;
+  savings_inr?: number;
+}
+
+export interface SharedDeliveryOrder {
+  id: string;
+  tracking_number: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_address: string;
+  locality_name: string;
+  items_summary: string;
+  total_amount_inr: number;
+  speed: DeliverySpeed;
+  delivery_fee_inr: number;
+  status: "order_placed" | "merchant_packed" | "runner_assigned" | "out_for_delivery" | "delivered" | "cancelled";
+  pod_pin: string;
+  estimated_delivery_time: string;
+  runner_name?: string;
+  runner_phone?: string;
+  created_at: string;
+}
+
+export interface AppVersionInfo {
+  version: string;
+  build_number: number;
+  release_notes: string;
+  min_required_version: string;
+  download_url: string;
+  apk_size_mb: number;
+  is_mandatory: boolean;
+}
