@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CatalogPicker } from "@/components/merchant/catalog-picker";
 import { ProductForm } from "@/components/merchant/product-form";
 import { Price } from "@/components/product/price";
 import { StockBadge } from "@/components/product/stock-badge";
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { STOCK_LABELS } from "@/lib/stock";
 import { confirmStockAction, setPublishedAction, setStockAction } from "@/server/actions/catalogue";
 import { requireUser } from "@/server/auth/session";
-import { getManagedShop, listShopProducts, MANAGER_ROLES } from "@/server/services";
+import { getManagedShop, listActiveCategories, listShopProducts, MANAGER_ROLES } from "@/server/services";
 import { createRequestClient } from "@/server/supabase/server";
 import { MAX_PRODUCTS_PER_SHOP, STOCK_STATUSES } from "@/server/validation";
 
@@ -26,7 +27,8 @@ export default async function ShopProductsPage({ params }: { params: Promise<{ s
   if (!found) notFound();
   const { shop, role } = found;
   const canEdit = (MANAGER_ROLES as readonly string[]).includes(role);
-  const products = await listShopProducts(db, shop.id);
+  const [products, categories] = await Promise.all([listShopProducts(db, shop.id), listActiveCategories(db)]);
+  const defaultCategoryId = categories.find((c) => c.name === shop.category?.name)?.id ?? null;
   const needsConfirm = products.filter((p) => p.is_published && p.stock_status !== "call_to_confirm" && p.effective_stock_status === "call_to_confirm");
 
   return (
@@ -55,15 +57,32 @@ export default async function ShopProductsPage({ params }: { params: Promise<{ s
       ) : null}
 
       {canEdit ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Add an item</CardTitle>
-            <CardDescription>Only list what you really sell. Leave the price blank if it varies; customers will see “Call for price”.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ProductForm shopId={shop.id} />
-          </CardContent>
-        </Card>
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Pick from Master Catalog</CardTitle>
+              <CardDescription>Search pre-verified products and services with photos already attached. Add in 1 click and set your own price.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CatalogPicker
+                shopId={shop.id}
+                defaultCategoryId={defaultCategoryId}
+                categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+                existingNames={products.map((p) => p.name)}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Add a custom item</CardTitle>
+              <CardDescription>Only list what you really sell. Leave the price blank if it varies; customers will see “Call for price”.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ProductForm shopId={shop.id} />
+            </CardContent>
+          </Card>
+        </>
       ) : (
         <Card>
           <CardHeader>
