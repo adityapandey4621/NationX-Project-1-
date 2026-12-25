@@ -6,11 +6,22 @@ import { classify, clientKeyFrom, createRateLimiter, limitsFromEnv } from "./ser
 let limiter: ReturnType<typeof createRateLimiter> | null = null;
 let limits: ReturnType<typeof limitsFromEnv> | null = null;
 
-function limitApi(request: NextRequest): NextResponse | null {
-  if (!request.nextUrl.pathname.startsWith("/api/v1/")) return null;
+function limitRequest(request: NextRequest): NextResponse | null {
+  const { pathname, searchParams } = request.nextUrl;
+  let bucket: ReturnType<typeof classify> | null = null;
+  if (pathname.startsWith("/api/v1/")) {
+    bucket = classify(request.method, pathname);
+  } else if (pathname === "/auth/confirm" || (pathname === "/api/health" && searchParams.has("deep"))) {
+    bucket = "sensitive";
+  } else if (request.method === "POST") {
+    // Rate-limit Next.js Server Actions (sign-in, sign-up, help requests, waitlist).
+    bucket = "write";
+  }
+  if (!bucket) return null;
+
   limits ??= limitsFromEnv(process.env);
   limiter ??= createRateLimiter(limits);
-  const d = limiter.check(clientKeyFrom(request.headers), classify(request.method, request.nextUrl.pathname));
+  const d = limiter.check(clientKeyFrom(request.headers), bucket);
   if (d.allowed) return null;
   return NextResponse.json(
     { success: false, error: { code: "RATE_LIMITED", message: "Too many requests. Please slow down and try again shortly." }, meta: { timestamp: new Date().toISOString() } },
@@ -36,7 +47,7 @@ export async function middleware(request: NextRequest) {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const { pathname, search } = request.nextUrl;
 
-  const limited = limitApi(request);
+  const limited = limitRequest(request);
   if (limited) return limited;
 
   const redirectToSignIn = () => {

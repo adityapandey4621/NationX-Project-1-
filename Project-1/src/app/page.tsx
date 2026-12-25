@@ -2,10 +2,8 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { ArrowRight, BadgeCheck, ClipboardCheck, Compass, HeartHandshake, Layers, Rocket, Search, Smartphone, Store } from "lucide-react";
 import { ShopCard } from "@/components/discovery/shop-card";
-import { CategoryIcon } from "@/components/marketplace/category-icon";
 import { CategoryTile } from "@/components/marketplace/category-tile";
 import { CommunityPulse } from "@/components/marketplace/community-pulse";
-import { OpenStatus } from "@/components/marketplace/open-status";
 import { ProductCard } from "@/components/marketplace/product-card";
 import { SearchBox } from "@/components/marketplace/search-box";
 import { SectionHeading } from "@/components/marketplace/section-heading";
@@ -128,9 +126,9 @@ export default async function Home() {
               const cls = "block rounded-2xl border bg-accent p-4 shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
               return (
                 <li key={b.id}>
-                  {b.link_url?.startsWith("/") ? (
+                  {b.link_url && b.link_url.startsWith("/") && !b.link_url.startsWith("//") ? (
                     <Link href={b.link_url} className={cls}>{inner}</Link>
-                  ) : b.link_url ? (
+                  ) : b.link_url?.startsWith("https://") ? (
                     <a href={b.link_url} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
                   ) : (
                     <div className={cls}>{inner}</div>
@@ -220,8 +218,14 @@ export default async function Home() {
           ) : null,
           items: data && data.items.length > 0 ? (
               <section aria-labelledby="items-h" className="space-y-5">
-                <SectionHeading id="items-h" kicker={t("home.items.kicker")} title={t("home.items.title")} />
-                <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                <SectionHeading
+                  id="items-h"
+                  kicker="Daily Essentials"
+                  title="Popular in your neighbourhood"
+                  href="/category/kirana"
+                  hrefLabel="View all items"
+                />
+                <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
                   {data.items.map((p) => (
                     <li key={p.product_id}>
                       <ProductCard
@@ -240,7 +244,7 @@ export default async function Home() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-xs text-muted-foreground">{t("home.items.note")}</p>
+                <p className="text-xs text-muted-foreground">Showing essential items stocked across local stores. Prices and specific item availability are set directly by individual merchants.</p>
               </section>
           ) : null,
           community: data ? <CommunityPulse stats={data.community} placeLabel={placeLabel} waitlistLabel={t("waitlist.cta")} /> : null,
@@ -361,66 +365,51 @@ export default async function Home() {
  * there are any, otherwise the categories. Nothing here is fabricated or hardcoded.
  */
 function HeroPanel({ data }: { data: HomepageData | null }) {
-  const stores = data?.recent.results.slice(0, 3) ?? [];
   const categories = data?.categories.slice(0, 4) ?? [];
-  const counts = data
-    ? [
-        { n: data.recent.total, label: data.recent.total === 1 ? "store" : "stores" },
-        { n: data.categories.filter((c) => c.shop_count > 0).length, label: "categories" },
-        { n: data.localities.filter((l) => l.shop_count > 0).length, label: "areas" },
-      ].filter((c) => c.n > 0)
-    : [];
 
   return (
-    <div className="rounded-3xl border bg-card p-4 shadow-lift sm:p-5" aria-label="Latest on NationX">
-      {stores.length > 0 ? (
-        <>
-          <p className="px-1 pb-3 text-sm font-semibold">New on NationX</p>
-          <ul className="space-y-2">
-            {stores.map((s) => (
-              <li key={s.storefront_id}>
-                <Link
-                  href={`/shop/${s.slug}?from=%2F`}
-                  className="flex items-center gap-3 rounded-2xl border bg-background p-3 transition-colors hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                >
-                  <CategoryIcon slug={s.category_slug} template={s.template_name} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{s.shop_name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {s.category_name} · {s.locality_name}
-                    </span>
-                  </span>
-                  <OpenStatus hours={s.operating_hours} className="hidden sm:inline-flex" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : categories.length > 0 ? (
-        <>
-          <p className="px-1 pb-3 text-sm font-semibold">Categories on NationX</p>
-          <ul className="grid grid-cols-2 gap-2">
+    <div className="rounded-3xl border bg-card p-5 shadow-lift sm:p-6" aria-label="About NationX">
+      <div className="space-y-4">
+        <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+          NationX Local Platform
+        </div>
+        
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Connecting You Directly With Your Neighbourhood
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            NationX helps local residents discover everyday essentials, check shelf availability, and connect with trusted community stores across Khammam without middlemen commissions.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 pt-2">
+          <div className="rounded-2xl border bg-background p-3.5 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">Local Verification</p>
+            <p className="text-sm font-semibold text-foreground mt-0.5">100% Genuine Stores</p>
+          </div>
+          <div className="rounded-2xl border bg-background p-3.5 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">Direct Contact</p>
+            <p className="text-sm font-semibold text-foreground mt-0.5">Call & Visit Directly</p>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t">
+          <p className="text-xs font-medium text-muted-foreground mb-2">Explore Popular Categories:</p>
+          <div className="flex flex-wrap gap-1.5">
             {categories.map((c) => (
-              <li key={c.id}>
-                <CategoryTile name={c.name} slug={c.slug} template={c.default_template} href={`/category/${c.slug}`} />
-              </li>
+              <Link
+                key={c.id}
+                href={`/category/${c.slug}`}
+                className="inline-flex items-center rounded-lg bg-secondary px-2.5 py-1 text-xs font-medium text-foreground hover:bg-primary hover:text-primary-foreground transition-colors"
+              >
+                {c.name}
+              </Link>
             ))}
-          </ul>
-          <p className="px-1 pt-3 text-xs text-muted-foreground">Stores appear here once NationX has verified them.</p>
-        </>
-      ) : (
-        <p className="p-4 text-sm text-muted-foreground">Stores and categories will appear here as businesses join NationX.</p>
-      )}
-      {counts.length > 0 ? (
-        <ul className="mt-4 flex divide-x rounded-2xl bg-brand-soft py-3 text-center">
-          {counts.map((c) => (
-            <li key={c.label} className="flex-1 px-2">
-              <span className="block text-xl font-bold text-primary">{c.n}</span>
-              <span className="block text-xs text-muted-foreground">{c.label}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
