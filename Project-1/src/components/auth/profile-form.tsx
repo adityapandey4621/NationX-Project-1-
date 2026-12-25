@@ -10,7 +10,7 @@ import type { Profile } from "@/server/validation";
 
 const initial: FormState = {};
 
-export function ProfileForm({ profile }: { profile: Profile }) {
+export function ProfileForm({ profile }: { profile?: Profile | null }) {
   const [state, action, pending] = useActionState(updateProfileAction, initial);
   return (
     <form action={action} onSubmit={submitWithoutReset(action)} className="space-y-4" noValidate>
@@ -18,7 +18,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       <FormField
         name="full_name"
         label="Full name"
-        defaultValue={profile.full_name}
+        defaultValue={profile?.full_name ?? ""}
         autoComplete="name"
         required
         errors={state.fieldErrors?.full_name}
@@ -27,7 +27,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         name="phone"
         label="Mobile number"
         type="tel"
-        defaultValue={profile.phone}
+        defaultValue={profile?.phone ?? ""}
         autoComplete="tel"
         required
         errors={state.fieldErrors?.phone}
@@ -39,7 +39,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <select
           id="preferred_language"
           name="preferred_language"
-          defaultValue={profile.preferred_language}
+          defaultValue={profile?.preferred_language ?? "en"}
           className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
         >
           <option value="en">English</option>

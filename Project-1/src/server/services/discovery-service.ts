@@ -57,16 +57,38 @@ export function toApiShop(result: SearchResult) {
   return shop;
 }
 
+let categoryCache: { data: CategoryCount[]; timestamp: number } | null = null;
+let localityCache: { data: LocalityCount[]; timestamp: number } | null = null;
+let featureFlagsCache: { data: FeatureFlag[]; timestamp: number } | null = null;
+
+const CACHE_TTL_MS = 60_000;
+
 export async function listCategoryCounts(db: SupabaseClient): Promise<CategoryCount[]> {
+  const now = Date.now();
+  if (process.env.NODE_ENV !== "test" && categoryCache && now - categoryCache.timestamp < CACHE_TTL_MS) {
+    return categoryCache.data;
+  }
   const { data, error } = await db.rpc("public_category_counts");
   if (error) throw fromPostgrest(error, "listCategoryCounts");
-  return z.array(categoryCountSchema).parse(data);
+  const parsed = z.array(categoryCountSchema).parse(data);
+  if (process.env.NODE_ENV !== "test") {
+    categoryCache = { data: parsed, timestamp: now };
+  }
+  return parsed;
 }
 
 export async function listLocalityCounts(db: SupabaseClient): Promise<LocalityCount[]> {
+  const now = Date.now();
+  if (process.env.NODE_ENV !== "test" && localityCache && now - localityCache.timestamp < CACHE_TTL_MS) {
+    return localityCache.data;
+  }
   const { data, error } = await db.rpc("public_locality_counts");
   if (error) throw fromPostgrest(error, "listLocalityCounts");
-  return z.array(localityCountSchema).parse(data);
+  const parsed = z.array(localityCountSchema).parse(data);
+  if (process.env.NODE_ENV !== "test") {
+    localityCache = { data: parsed, timestamp: now };
+  }
+  return parsed;
 }
 
 /**
@@ -84,9 +106,17 @@ export function activeModules(flags: readonly FeatureFlag[], localityId: string 
 }
 
 export async function listFeatureFlags(db: SupabaseClient): Promise<FeatureFlag[]> {
+  const now = Date.now();
+  if (process.env.NODE_ENV !== "test" && featureFlagsCache && now - featureFlagsCache.timestamp < CACHE_TTL_MS) {
+    return featureFlagsCache.data;
+  }
   const { data, error } = await db.from("feature_flags").select("key, is_enabled, enabled_localities");
   if (error) throw fromPostgrest(error, "listFeatureFlags");
-  return z.array(featureFlagSchema).parse(data);
+  const parsed = z.array(featureFlagSchema).parse(data);
+  if (process.env.NODE_ENV !== "test") {
+    featureFlagsCache = { data: parsed, timestamp: now };
+  }
+  return parsed;
 }
 
 /** Honest per-area counts (migration 010). Sample/dev listings are excluded in SQL. */
@@ -124,7 +154,7 @@ export async function getHomepageData(db: SupabaseClient, localityId: string | n
     searchStorefronts(db, { sort: "newest", limit: shopLimit, locality_id: localityId ?? undefined }),
     listFeatureFlags(db),
     // The item strip is a bonus: if it fails the rest of the homepage must still render.
-    listRecentProducts(db, localityId, 8).catch((e: unknown) => {
+    listRecentProducts(db, localityId, 16).catch((e: unknown) => {
       console.error("Recent items failed", e);
       return [] as RecentProduct[];
     }),

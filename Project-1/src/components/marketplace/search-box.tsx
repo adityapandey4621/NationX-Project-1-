@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { MapPin, Search, Store, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,19 @@ export function SearchBox({
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = value.trim();
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (locality) params.set("locality", locality);
+    const queryString = params.toString();
+    const targetUrl = queryString ? `${action}?${queryString}` : action;
+    setOpen(false);
+    router.push(targetUrl);
+  };
 
   // Debounced lookup; a newer keystroke cancels the in-flight request.
   useEffect(() => {
@@ -118,13 +132,14 @@ export function SearchBox({
       setActive(-1);
     } else if (e.key === "Enter" && expanded && active >= 0 && shown[active]) {
       e.preventDefault();
-      window.location.assign(shown[active].href);
+      setOpen(false);
+      router.push(shown[active].href);
     }
   }
 
   return (
     <div ref={root} data-own-search={primary ? "" : undefined} className={cn("relative", className)}>
-      <form ref={formRef} action={action} method="get" role="search">
+      <form ref={formRef} action={action} method="get" role="search" onSubmit={handleSubmit}>
         {locality ? <input type="hidden" name="locality" value={locality} /> : null}
         <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">

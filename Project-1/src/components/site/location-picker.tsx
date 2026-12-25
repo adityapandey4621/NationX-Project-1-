@@ -81,7 +81,13 @@ export function LocationPicker({
             {districts.map((district) => (
               <div key={district} className="pb-1">
                 <p className="px-2 py-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{district}</p>
-                <button type="submit" name="locality" value="" className="flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                <button
+                  type="submit"
+                  name="locality"
+                  value=""
+                  onClick={() => setOpen(false)}
+                  className="flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
                   All of {district}
                   {current === null ? <Check aria-hidden className="size-4 text-primary" /> : null}
                 </button>
@@ -93,6 +99,7 @@ export function LocationPicker({
                       type="submit"
                       name="locality"
                       value={a.slug}
+                      onClick={() => setOpen(false)}
                       className="flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     >
                       {a.name}
