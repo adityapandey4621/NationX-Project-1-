@@ -170,6 +170,7 @@ export default async function AdminHomePage() {
             ["/admin/search", "Search words", "Make different spellings and Telugu words find the same shops"],
             ["/admin/modules", "Modules", "Switch future products on or off, per area"],
             ["/admin/team", "Team and access", "Give or remove administrator and operator access"],
+            ["/admin/audit", "Audit log", "Read-only history of administrative actions"],
           ].map(([href, title, desc]) => (
             <li key={href}>
               <Link href={href as string} className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

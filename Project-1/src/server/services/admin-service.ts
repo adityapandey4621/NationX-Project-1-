@@ -65,3 +65,22 @@ export async function changeUserRole(db: SupabaseClient, input: RoleChangeInput)
   }
   return z.enum(["granted", "revoked", "unchanged"]).parse(data);
 }
+
+export const auditLogRowSchema = z.object({
+  id: z.string(),
+  actor_user_id: z.string().nullable(),
+  actor_email: z.string().nullable(),
+  action: z.string(),
+  target_table: z.string(),
+  target_id: z.string().nullable(),
+  reason: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  created_at: z.string(),
+});
+export type AuditLogRow = z.infer<typeof auditLogRowSchema>;
+
+export async function listAuditLogsForAdmin(db: SupabaseClient, limit = 50, offset = 0): Promise<AuditLogRow[]> {
+  const { data, error } = await db.rpc("admin_list_audit_logs", { p_limit: limit, p_offset: offset });
+  if (error) throw fromPostgrest(error, "listAuditLogsForAdmin");
+  return z.array(auditLogRowSchema).parse(data);
+}
