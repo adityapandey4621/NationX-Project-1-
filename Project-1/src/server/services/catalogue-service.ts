@@ -2,14 +2,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   adminStorefrontRowSchema,
+  adoptCatalogProductInput,
+  catalogProductSchema,
   createProductInput,
   productResultSchema,
   productSchema,
+  searchCatalogInput,
   searchProductsInput,
   updateProductInput,
   uuidSchema,
   visibilityInput,
   type AdminStorefrontRow,
+  type AdoptCatalogProductInput,
+  type CatalogProduct,
   type CreateProductInput,
   type Product,
   type ProductResult,
@@ -212,4 +217,37 @@ export async function setStorefrontVisibility(
   });
   if (error) throw fromPostgrest(error, "setStorefrontVisibility");
   return z.object({ status: z.string(), changed: z.boolean() }).parse(data);
+}
+
+/* ---------------------------------------------------------------- master catalog */
+
+/** Search the shared NationX master catalog so merchants can add verified items in 1 click. */
+export async function searchCatalogProducts(db: SupabaseClient, raw: unknown = {}): Promise<CatalogProduct[]> {
+  const input = searchCatalogInput.parse(raw);
+  const { data, error } = await db.rpc("search_catalog_products", {
+    p_query: input.q || null,
+    p_category_id: input.category_id ?? null,
+    p_limit: input.limit,
+    p_offset: input.offset,
+  });
+  if (error) throw fromPostgrest(error, "searchCatalogProducts");
+  return z.array(catalogProductSchema).parse(data);
+}
+
+/** Adopt a master catalog item into a shop's storefront_products (idempotent per shop+catalog item). */
+export async function adoptCatalogProduct(
+  db: SupabaseClient,
+  shopId: string,
+  raw: AdoptCatalogProductInput,
+): Promise<{ id: string }> {
+  const input = adoptCatalogProductInput.parse(raw);
+  const { data, error } = await db.rpc("adopt_catalog_product", {
+    p_shop_id: uuidSchema.parse(shopId),
+    p_catalog_product_id: input.catalog_product_id,
+    p_price: input.price,
+    p_mrp: input.mrp,
+    p_stock_status: input.stock_status,
+  });
+  if (error) throw fromPostgrest(error, "adoptCatalogProduct");
+  return { id: uuidSchema.parse(data) };
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { FormState } from "../auth/actions";
 import { requireUser } from "../auth/session";
 import {
+  adoptCatalogProduct,
   confirmProductStock,
   createProduct,
   deleteProduct,
@@ -15,7 +16,7 @@ import {
   updateProduct,
   uploadStorefrontImage,
 } from "../services";
-import { createProductInput, stockStatusSchema, updateProductInput, uuidSchema } from "../validation";
+import { adoptCatalogProductInput, createProductInput, stockStatusSchema, updateProductInput, uuidSchema } from "../validation";
 import { actionError, field, nullableField, requireManagedShop, zodState } from "./shared";
 
 /** "" → null; otherwise the number (NaN is rejected by the schema). */
@@ -126,4 +127,24 @@ export async function uploadProductImageAction(_prev: FormState, formData: FormD
     return actionError(e);
   }
   return { message: "Photo uploaded." };
+}
+
+export async function adoptCatalogProductAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireUser("/merchant");
+  const shopId = field(formData, "shop_id");
+  const parsed = adoptCatalogProductInput.safeParse({
+    catalog_product_id: field(formData, "catalog_product_id"),
+    price: moneyField(formData, "price"),
+    mrp: moneyField(formData, "mrp"),
+    stock_status: stockStatusSchema.catch("call_to_confirm").parse(field(formData, "stock_status")),
+  });
+  if (!parsed.success) return zodState(parsed.error);
+  try {
+    const { db, shop } = await requireManagedShop(ctx.user.id, shopId);
+    await adoptCatalogProduct(db, shop.id, parsed.data);
+    await refresh(shop.id, shop.storefront?.slug);
+  } catch (e) {
+    return actionError(e);
+  }
+  return { message: "Added from catalog." };
 }

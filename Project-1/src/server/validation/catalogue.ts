@@ -139,3 +139,43 @@ export const adminStorefrontRowSchema = z.object({
   }),
 });
 export type AdminStorefrontRow = z.infer<typeof adminStorefrontRowSchema>;
+
+/* ---------------------------------------------------------------- master catalog */
+
+export const catalogProductSchema = z.object({
+  id: uuidSchema,
+  category_id: uuidSchema.nullable(),
+  category_name: z.string().nullable(),
+  slug: z.string(),
+  name: z.string(),
+  name_te: z.string().nullable(),
+  brand: z.string().nullable(),
+  description: z.string().nullable(),
+  unit: z.string().nullable(),
+  suggested_mrp: z.coerce.number().nullable(),
+  barcode: z.string().nullable(),
+  image_url: z.string().nullable(),
+});
+export type CatalogProduct = z.infer<typeof catalogProductSchema>;
+
+export const searchCatalogInput = z.object({
+  q: z
+    .string()
+    .transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
+    .pipe(z.string().max(MAX_QUERY_LENGTH))
+    .optional(),
+  category_id: z.preprocess(blankToUndefined, uuidSchema.optional()),
+  limit: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(60).default(24)),
+  offset: z.preprocess(blankToUndefined, z.coerce.number().int().min(0).max(10000).default(0)),
+});
+export type SearchCatalogInput = z.infer<typeof searchCatalogInput>;
+
+export const adoptCatalogProductInput = z
+  .object({
+    catalog_product_id: uuidSchema,
+    price: money.nullable().default(null),
+    mrp: money.nullable().default(null),
+    stock_status: stockStatusSchema.default("call_to_confirm"),
+  })
+  .refine(mrpNotBelowPrice, MRP_MESSAGE);
+export type AdoptCatalogProductInput = z.input<typeof adoptCatalogProductInput>;

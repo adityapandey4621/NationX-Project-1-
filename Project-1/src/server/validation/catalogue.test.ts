@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createProductInput, searchProductsInput, updateProductInput, visibilityInput } from "./catalogue";
+import {
+  adoptCatalogProductInput,
+  createProductInput,
+  searchCatalogInput,
+  searchProductsInput,
+  updateProductInput,
+  visibilityInput,
+} from "./catalogue";
 
 const base = { name: "Sugar" };
 
@@ -91,5 +98,32 @@ describe("visibilityInput", () => {
   it("rejects unknown statuses and over-long reasons", () => {
     expect(visibilityInput.safeParse({ status: "banned", reason: "whatever" }).success).toBe(false);
     expect(visibilityInput.safeParse({ status: "hidden", reason: "x".repeat(501) }).success).toBe(false);
+  });
+});
+
+describe("searchCatalogInput", () => {
+  it("allows empty query and applies default pagination", () => {
+    const out = searchCatalogInput.parse({});
+    expect(out).toMatchObject({ limit: 24, offset: 0 });
+  });
+  it("strips control characters and caps limit at 60", () => {
+    expect(searchCatalogInput.parse({ q: " amul\nbutter " }).q).toBe("amul butter");
+    expect(searchCatalogInput.safeParse({ limit: 61 }).success).toBe(false);
+  });
+});
+
+describe("adoptCatalogProductInput", () => {
+  const validId = "00000000-0000-4000-8000-000000000001";
+  it("defaults price/mrp to null and stock to call_to_confirm", () => {
+    const out = adoptCatalogProductInput.parse({ catalog_product_id: validId });
+    expect(out).toMatchObject({
+      catalog_product_id: validId,
+      price: null,
+      mrp: null,
+      stock_status: "call_to_confirm",
+    });
+  });
+  it("rejects MRP below selling price", () => {
+    expect(adoptCatalogProductInput.safeParse({ catalog_product_id: validId, price: 100, mrp: 80 }).success).toBe(false);
   });
 });
