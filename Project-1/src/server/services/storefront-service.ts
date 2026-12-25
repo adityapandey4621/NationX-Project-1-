@@ -163,3 +163,42 @@ export async function setStorefrontImages(db: SupabaseClient, shopId: string, pa
   if (error) throw fromPostgrest(error, "setStorefrontImages");
   if (!data) throw new ServiceError("FORBIDDEN", "You are not permitted to edit this storefront");
 }
+
+export const businessMemberRowSchema = z.object({
+  user_id: uuidSchema,
+  email: z.string().nullable(),
+  full_name: z.string().nullable(),
+  role: z.enum(["owner", "manager", "employee"]),
+  created_at: z.string(),
+});
+export type BusinessMemberRow = z.infer<typeof businessMemberRowSchema>;
+
+export async function listBusinessMembers(db: SupabaseClient, shopId: string): Promise<BusinessMemberRow[]> {
+  const { data, error } = await db.rpc("list_business_members", { p_shop_id: uuidSchema.parse(shopId) });
+  if (error) throw fromPostgrest(error, "listBusinessMembers");
+  return z.array(businessMemberRowSchema).parse(data);
+}
+
+export async function addBusinessMemberByEmail(
+  db: SupabaseClient,
+  shopId: string,
+  email: string,
+  role: "manager" | "employee",
+): Promise<string> {
+  const { data, error } = await db.rpc("add_business_member_by_email", {
+    p_shop_id: uuidSchema.parse(shopId),
+    p_email: z.string().email("Enter a valid email address").parse(email.trim()),
+    p_role: z.enum(["manager", "employee"]).parse(role),
+  });
+  if (error) throw fromPostgrest(error, "addBusinessMemberByEmail");
+  return uuidSchema.parse(data);
+}
+
+export async function removeBusinessMember(db: SupabaseClient, shopId: string, memberUserId: string): Promise<boolean> {
+  const { data, error } = await db.rpc("remove_business_member", {
+    p_shop_id: uuidSchema.parse(shopId),
+    p_member_user_id: uuidSchema.parse(memberUserId),
+  });
+  if (error) throw fromPostgrest(error, "removeBusinessMember");
+  return Boolean(data);
+}

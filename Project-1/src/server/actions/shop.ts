@@ -5,6 +5,8 @@ import { istDate } from "../../lib/opening-hours";
 import type { FormState } from "../auth/actions";
 import { requireUser } from "../auth/session";
 import {
+  addBusinessMemberByEmail,
+  removeBusinessMember,
   removeStorefrontImage,
   setStorefrontImages,
   updateShopDetails,
@@ -104,4 +106,27 @@ export async function removeGalleryImageAction(formData: FormData): Promise<void
   await removeStorefrontImage(db, shop.id, url);
   revalidatePath(`/merchant/shops/${shop.id}`);
   revalidatePath(`/shop/${sf.slug}`);
+}
+
+export async function addBusinessMemberAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireUser("/merchant");
+  const shopId = field(formData, "shop_id");
+  const email = field(formData, "email");
+  const role = field(formData, "role") === "manager" ? "manager" : "employee";
+  try {
+    const { db, shop } = await requireManagedShop(ctx.user.id, shopId);
+    await addBusinessMemberByEmail(db, shop.id, email, role);
+    revalidatePath(`/merchant/shops/${shop.id}`);
+  } catch (e) {
+    return actionError(e);
+  }
+  return { message: "Staff member updated." };
+}
+
+export async function removeBusinessMemberAction(formData: FormData): Promise<void> {
+  const ctx = await requireUser("/merchant");
+  const { db, shop } = await requireManagedShop(ctx.user.id, field(formData, "shop_id"));
+  const memberUserId = uuidSchema.parse(field(formData, "member_user_id"));
+  await removeBusinessMember(db, shop.id, memberUserId);
+  revalidatePath(`/merchant/shops/${shop.id}`);
 }

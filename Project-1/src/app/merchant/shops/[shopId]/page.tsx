@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShopForm } from "@/components/merchant/shop-form";
 import { ShopImages } from "@/components/merchant/shop-images";
+import { TeamMembers } from "@/components/merchant/team-members";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/server/auth/session";
-import { getManagedShop, getShopStats, MANAGER_ROLES } from "@/server/services";
+import { getManagedShop, getShopStats, listBusinessMembers, MANAGER_ROLES } from "@/server/services";
 import { createRequestClient } from "@/server/supabase/server";
 
 export const metadata: Metadata = { title: "Manage shop" };
@@ -21,6 +22,7 @@ export default async function ManageShopPage({ params }: { params: Promise<{ sho
   if (!found) notFound();
   const { shop, role } = found;
   const canEdit = (MANAGER_ROLES as readonly string[]).includes(role);
+  const members = await listBusinessMembers(db, shop.id).catch(() => []);
   // Real counts only; if they cannot be loaded the card says so instead of showing zeros.
   const stats = shop.storefront
     ? await getShopStats(db, shop.id, 30).catch((e: unknown) => {
@@ -134,6 +136,19 @@ export default async function ManageShopPage({ params }: { params: Promise<{ sho
             </CardHeader>
             <CardContent>
               <ShopImages shop={shop} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Staff &amp; access</CardTitle>
+              <CardDescription>
+                {role === "owner"
+                  ? "Invite managers or employees who already have a NationX account."
+                  : "People with access to this business."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TeamMembers shopId={shop.id} isOwner={role === "owner"} members={members} />
             </CardContent>
           </Card>
         </>
