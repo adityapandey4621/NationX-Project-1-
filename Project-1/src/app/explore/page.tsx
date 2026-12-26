@@ -5,6 +5,7 @@ import { DiscoveryResults } from "@/components/discovery/discovery-results";
 import { CategoryTile } from "@/components/marketplace/category-tile";
 import { PageHeader } from "@/components/marketplace/page-header";
 import { loadChrome } from "@/components/site/chrome-data";
+import { getT } from "@/i18n/server";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -14,10 +15,10 @@ export const metadata: Metadata = {
 };
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const [{ categories }, params] = await Promise.all([loadChrome(), searchParams]);
+  const [{ categories }, params, t] = await Promise.all([loadChrome(), searchParams, getT()]);
   return (
     <>
-      <PageHeader title="Explore local stores" description="Browse verified stores in Khammam. Filter by category or area, or search for a shop or item.">
+      <PageHeader title={t("explore.title")} description={t("explore.subtitle")}>
         {categories.length > 0 ? (
           <ul className="scrollbar-none -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-4" aria-label="Categories">
             {categories.map((c) => (

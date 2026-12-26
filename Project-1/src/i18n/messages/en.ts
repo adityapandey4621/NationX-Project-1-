@@ -112,6 +112,15 @@ export const en = {
   "banner.install": "Install",
   "banner.close": "Close",
   "footer.app": "Get the app",
+
+  "explore.title": "Explore local stores",
+  "explore.subtitle": "Browse verified stores in Khammam. Filter by category or area, or search for a shop or item.",
+
+  "hmf.title": "Help me find it",
+  "hmf.subtitle": "Couldn't find something in Khammam? Tell us what you need. Our team will look for a local shop and update this request. We never promise that something is in stock until a real shop has been confirmed.",
+  "hmf.already": "Already sent a request?",
+  "hmf.seeMine": "See my requests",
+  "hmf.checkStatus": "Check its status",
 } as const;
 
 export type MessageKey = keyof typeof en;
