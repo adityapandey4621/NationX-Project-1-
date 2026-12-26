@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -15,7 +15,28 @@ import { LOCALITY_COOKIE, NEAR_COOKIE } from "@/lib/constants";
 import { parseCoords } from "@/lib/geo";
 import { buildListingHref, firstParam, pageToOffset, parsePage, totalPages, type SearchView } from "@/lib/search-url";
 import { listActiveCategories, listActiveLocalities, searchProducts, searchStorefronts } from "@/server/services";
-import { createRequestClient } from "@/server/supabase/server";
+import { createPublicClient } from "@/server/supabase/server";
+
+const getCachedDiscoveryTaxonomy = unstable_cache(
+  async () => {
+    const db = createPublicClient();
+    return Promise.all([listActiveCategories(db), listActiveLocalities(db)]);
+  },
+  ["discovery-taxonomy"],
+  { revalidate: 60 },
+);
+
+const getCachedStorefrontSearch = unstable_cache(
+  async (params: Parameters<typeof searchStorefronts>[1]) => searchStorefronts(createPublicClient(), params),
+  ["discovery-storefront-search"],
+  { revalidate: 30 },
+);
+
+const getCachedProductSearch = unstable_cache(
+  async (params: Parameters<typeof searchProducts>[1]) => searchProducts(createPublicClient(), params),
+  ["discovery-product-search"],
+  { revalidate: 30 },
+);
 import {
   DEFAULT_PAGE_SIZE,
   operatingModelSchema,
@@ -80,13 +101,11 @@ export async function DiscoveryResults({ basePath, searchParams, fixedCategory, 
   const sort = searchSortSchema.safeParse(firstParam(searchParams.sort));
   const page = parsePage(searchParams.page);
 
-  let db: SupabaseClient;
   let categories: Category[];
   let localities: Locality[];
   let outcome;
   try {
-    db = await createRequestClient();
-    [categories, localities] = await Promise.all([listActiveCategories(db), listActiveLocalities(db)]);
+    [categories, localities] = await getCachedDiscoveryTaxonomy();
   } catch (e) {
     console.error("Discovery taxonomy failed", e);
     return <ErrorCard href={basePath} />;
@@ -113,18 +132,29 @@ export async function DiscoveryResults({ basePath, searchParams, fixedCategory, 
   };
   const formValues = { ...view, locality: fixedLocality ? undefined : (locality?.slug ?? "all") };
 
+  let items = null;
   try {
-    outcome = await searchStorefronts(db, {
-      q,
-      category_id: category?.id,
-      locality_id: locality?.id,
-      model: view.model,
-      // With a shared position and no text query, nearest-first is the natural default.
-      sort: view.sort ?? (coords && !q ? "nearest" : undefined),
-      limit: DEFAULT_PAGE_SIZE,
-      offset: pageToOffset(page),
-      ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
-    });
+    const [storeOutcome, productOutcome] = await Promise.all([
+      getCachedStorefrontSearch({
+        q,
+        category_id: category?.id,
+        locality_id: locality?.id,
+        model: view.model,
+        // With a shared position and no text query, nearest-first is the natural default.
+        sort: view.sort ?? (coords && !q ? "nearest" : undefined),
+        limit: DEFAULT_PAGE_SIZE,
+        offset: pageToOffset(page),
+        ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+      }),
+      showProducts && q && page === 1
+        ? getCachedProductSearch({ q, category_id: category?.id, locality_id: locality?.id, limit: 8 }).catch((e: unknown) => {
+            console.error("Item search failed", e);
+            return null;
+          })
+        : Promise.resolve(null),
+    ]);
+    outcome = storeOutcome;
+    items = productOutcome;
   } catch (e) {
     console.error("Search failed", e);
     return (
@@ -136,14 +166,6 @@ export async function DiscoveryResults({ basePath, searchParams, fixedCategory, 
   }
 
   const here = buildListingHref(basePath, { ...view, page });
-  // Items are a bonus section on the first page; if it fails the store results still show.
-  const items =
-    showProducts && q && page === 1
-      ? await searchProducts(db, { q, category_id: category?.id, locality_id: locality?.id, limit: 8 }).catch((e: unknown) => {
-          console.error("Item search failed", e);
-          return null;
-        })
-      : null;
   const pages = totalPages(outcome.total);
   const hasFilters = Boolean(q || view.category || locality || view.model || fixedCategory);
   const requestHref = `/help-me-find-it?${new URLSearchParams({
