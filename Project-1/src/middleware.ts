@@ -60,6 +60,15 @@ export async function middleware(request: NextRequest) {
   // Fail closed: without configuration nobody is authenticated.
   if (!url || !anonKey) return isProtected(pathname) ? redirectToSignIn() : NextResponse.next();
 
+  // Fast path: anonymous visitors with no Supabase auth cookie do not need a
+  // round-trip to GoTrue on every page load.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  if (!hasAuthCookie) {
+    return isProtected(pathname) ? redirectToSignIn() : NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, anonKey, {
     cookies: {

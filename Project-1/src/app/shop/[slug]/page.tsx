@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeCheck, Clock, MapPin, MessageCircle, Navigation, Phone, QrCode } from "lucide-react";
 import { CategoryIcon } from "@/components/marketplace/category-icon";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { getPublicStorefront, listActiveCategoryAttributes, listPublicProducts } from "@/server/services";
 import { getT } from "@/i18n/server";
 import { siteOrigin } from "@/server/site-origin";
-import { createRequestClient } from "@/server/supabase/server";
+import { createPublicClient } from "@/server/supabase/server";
 import { describeDetails, type PublicStorefront } from "@/server/validation";
 
 const MODEL_LABELS: Record<string, string> = {
@@ -29,8 +30,26 @@ const MODEL_LABELS: Record<string, string> = {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const getCachedStorefront = unstable_cache(
+  async (slug: string) => getPublicStorefront(createPublicClient(), slug),
+  ["public-storefront"],
+  { revalidate: 30 },
+);
+
+const getCachedProducts = unstable_cache(
+  async (shopId: string) => listPublicProducts(createPublicClient(), shopId),
+  ["public-storefront-products"],
+  { revalidate: 30 },
+);
+
+const getCachedAttributes = unstable_cache(
+  async (categoryId: string) => listActiveCategoryAttributes(createPublicClient(), categoryId),
+  ["public-category-attributes"],
+  { revalidate: 60 },
+);
+
 async function load(slug: string) {
-  return getPublicStorefront(await createRequestClient(), slug);
+  return getCachedStorefront(slug);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -93,18 +112,19 @@ export default async function StorefrontPage({
   if (!sf) notFound();
 
   const { shop } = sf;
-  // The showcase is optional: a failure here must not take the whole storefront down.
-  const products = await listPublicProducts(await createRequestClient(), shop.id).catch((e: unknown) => {
-    console.error("Storefront products failed", e);
-    return [];
-  });
-  // The answers the shop gave to its category's extra questions. Optional: never takes the page down.
-  const detailRows = Object.keys(shop.category_details).length
-    ? describeDetails(shop.category_details, await listActiveCategoryAttributes(await createRequestClient(), shop.category_id).catch((e: unknown) => {
-        console.error("Storefront details failed", e);
-        return [];
-      }))
-    : [];
+  const [products, attrs] = await Promise.all([
+    getCachedProducts(shop.id).catch((e: unknown) => {
+      console.error("Storefront products failed", e);
+      return [];
+    }),
+    Object.keys(shop.category_details).length
+      ? getCachedAttributes(shop.category_id).catch((e: unknown) => {
+          console.error("Storefront details failed", e);
+          return [];
+        })
+      : Promise.resolve([]),
+  ]);
+  const detailRows = Object.keys(shop.category_details).length ? describeDetails(shop.category_details, attrs) : [];
   const closure = getClosureNotice(sf);
   const template = presentTemplate(sf.template_name);
   const { icon: CoverIcon, tone } = presentCategory(shop.category.slug, sf.template_name);

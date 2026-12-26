@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { ArrowRight, BadgeCheck, ClipboardCheck, Compass, HeartHandshake, Layers, Rocket, Search, Smartphone, Store } from "lucide-react";
 import { ShopCard } from "@/components/discovery/shop-card";
@@ -16,12 +17,32 @@ import { buildListingHref } from "@/lib/search-url";
 import { isSupabaseConfigured } from "@/server/config/env";
 import { getHomepageData, listActiveBanners, listFeaturedShops, listHomepageSections, type HomepageData } from "@/server/services";
 import type { Banner, SearchResult } from "@/server/validation";
-import { createRequestClient } from "@/server/supabase/server";
+import { createPublicClient } from "@/server/supabase/server";
+
+const getCachedHome = unstable_cache(
+  async (localityId: string | null) => getHomepageData(createPublicClient(), localityId, 8),
+  ["homepage-data"],
+  { revalidate: 60 },
+);
+
+const getCachedCuration = unstable_cache(
+  async (localityId: string | null) => {
+    const db = createPublicClient();
+    const [banners, featured, layout] = await Promise.all([
+      listActiveBanners(db, localityId),
+      listFeaturedShops(db, localityId, 4),
+      listHomepageSections(db),
+    ]);
+    return { banners, featured, layout };
+  },
+  ["homepage-curation"],
+  { revalidate: 60 },
+);
 
 async function load(localityId: string | null): Promise<HomepageData | null> {
   if (!isSupabaseConfigured()) return null;
   try {
-    return await getHomepageData(await createRequestClient(), localityId, 8);
+    return await getCachedHome(localityId);
   } catch (e) {
     unstable_rethrow(e);
     console.error("Homepage load failed", e);
@@ -33,10 +54,7 @@ async function load(localityId: string | null): Promise<HomepageData | null> {
 async function loadCuration(localityId: string | null): Promise<{ banners: Banner[]; featured: SearchResult[]; layout: HomeSectionSetting[] | null }> {
   if (!isSupabaseConfigured()) return { banners: [], featured: [], layout: null };
   try {
-    const db = await createRequestClient();
-    // The layout is read on its own so a problem with it can never hide the banners or featured shops (or the reverse).
-    const [banners, featured, layout] = await Promise.all([listActiveBanners(db, localityId), listFeaturedShops(db, localityId, 4), listHomepageSections(db)]);
-    return { banners, featured, layout };
+    return await getCachedCuration(localityId);
   } catch (e) {
     unstable_rethrow(e);
     console.error("Homepage curation failed", e);
@@ -115,40 +133,40 @@ export default async function Home() {
         ) : null}
         {renderHomeSections(layout, {
           banners: curated.banners.length > 0 ? (
-          <ul aria-label="Announcements" className="grid gap-3 sm:grid-cols-2">
-            {curated.banners.map((b) => {
-              const inner = (
-                <>
-                  <p className="font-semibold">{b.title}</p>
-                  {b.body ? <p className="mt-0.5 text-sm text-foreground/75">{b.body}</p> : null}
-                </>
-              );
-              const cls = "block rounded-2xl border bg-accent p-4 shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-              return (
-                <li key={b.id}>
-                  {b.link_url && b.link_url.startsWith("/") && !b.link_url.startsWith("//") ? (
-                    <Link href={b.link_url} className={cls}>{inner}</Link>
-                  ) : b.link_url?.startsWith("https://") ? (
-                    <a href={b.link_url} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
-                  ) : (
-                    <div className={cls}>{inner}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+            <ul aria-label="Announcements" className="grid gap-3 sm:grid-cols-2">
+              {curated.banners.map((b) => {
+                const inner = (
+                  <>
+                    <p className="font-semibold">{b.title}</p>
+                    {b.body ? <p className="mt-0.5 text-sm text-foreground/75">{b.body}</p> : null}
+                  </>
+                );
+                const cls = "block rounded-2xl border bg-accent p-4 shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+                return (
+                  <li key={b.id}>
+                    {b.link_url && b.link_url.startsWith("/") && !b.link_url.startsWith("//") ? (
+                      <Link href={b.link_url} className={cls}>{inner}</Link>
+                    ) : b.link_url?.startsWith("https://") ? (
+                      <a href={b.link_url} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+                    ) : (
+                      <div className={cls}>{inner}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           ) : null,
           featured: curated.featured.length > 0 ? (
-          <section aria-labelledby="featured-h" className="space-y-5">
-            <SectionHeading id="featured-h" kicker="Handpicked by NationX" title="Featured stores" />
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {curated.featured.map((s) => (
-                <li key={s.storefront_id}>
-                  <ShopCard shop={s} from="/" />
-                </li>
-              ))}
-            </ul>
-          </section>
+            <section aria-labelledby="featured-h" className="space-y-5">
+              <SectionHeading id="featured-h" kicker="Handpicked by NationX" title="Featured stores" />
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {curated.featured.map((s) => (
+                  <li key={s.storefront_id}>
+                    <ShopCard shop={s} from="/" />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null,
           categories: data ? (
             <section aria-labelledby="cats-h" className="space-y-5">
@@ -217,54 +235,54 @@ export default async function Home() {
             </section>
           ) : null,
           items: data && data.items.length > 0 ? (
-              <section aria-labelledby="items-h" className="space-y-5">
-                <SectionHeading
-                  id="items-h"
-                  kicker="Daily Essentials"
-                  title="Popular in your neighbourhood"
-                  href="/category/kirana"
-                  hrefLabel="View all items"
-                />
-                <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
-                  {data.items.map((p) => (
-                    <li key={p.product_id}>
-                      <ProductCard
-                        name={p.name}
-                        nameTe={p.name_te}
-                        unit={p.unit}
-                        price={p.price}
-                        mrp={p.mrp}
-                        imageUrl={p.image_url}
-                        stock={p.effective_stock_status}
-                        template={p.template_name}
-                        sample={p.is_sample}
-                        shopLine={`${p.shop_name} · ${p.locality_name}`}
-                        href={`/shop/${p.storefront_slug}?from=%2F`}
-                      />
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs text-muted-foreground">Showing essential items stocked across local stores. Prices and specific item availability are set directly by individual merchants.</p>
-              </section>
+            <section aria-labelledby="items-h" className="space-y-5">
+              <SectionHeading
+                id="items-h"
+                kicker="Daily Essentials"
+                title="Popular in your neighbourhood"
+                href="/category/kirana"
+                hrefLabel="View all items"
+              />
+              <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
+                {data.items.map((p) => (
+                  <li key={p.product_id}>
+                    <ProductCard
+                      name={p.name}
+                      nameTe={p.name_te}
+                      unit={p.unit}
+                      price={p.price}
+                      mrp={p.mrp}
+                      imageUrl={p.image_url}
+                      stock={p.effective_stock_status}
+                      template={p.template_name}
+                      sample={p.is_sample}
+                      shopLine={`${p.shop_name} · ${p.locality_name}`}
+                      href={`/shop/${p.storefront_slug}?from=%2F`}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">Showing essential items stocked across local stores. Prices and specific item availability are set directly by individual merchants.</p>
+            </section>
           ) : null,
           community: data ? <CommunityPulse stats={data.community} placeLabel={placeLabel} waitlistLabel={t("waitlist.cta")} /> : null,
           areas: data && data.localities.length > 1 ? (
-              <section aria-labelledby="areas-h" className="space-y-4">
-                <SectionHeading id="areas-h" kicker={t("home.areas.kicker")} title={t("home.areas.title")} />
-                <ul className="flex flex-wrap gap-2">
-                  {data.localities.map((l) => (
-                    <li key={l.id}>
-                      <Link
-                        href={`/locality/${l.slug}`}
-                        className="inline-flex h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium shadow-card hover:border-primary/40 hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                      >
-                        {l.name}
-                        <span className="text-xs font-normal text-muted-foreground">{l.shop_count}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            <section aria-labelledby="areas-h" className="space-y-4">
+              <SectionHeading id="areas-h" kicker={t("home.areas.kicker")} title={t("home.areas.title")} />
+              <ul className="flex flex-wrap gap-2">
+                {data.localities.map((l) => (
+                  <li key={l.id}>
+                    <Link
+                      href={`/locality/${l.slug}`}
+                      className="inline-flex h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium shadow-card hover:border-primary/40 hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      {l.name}
+                      <span className="text-xs font-normal text-muted-foreground">{l.shop_count}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null,
         })}
 
@@ -374,7 +392,7 @@ function HeroPanel({ data }: { data: HomepageData | null }) {
           <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
           NationX Local Platform
         </div>
-        
+
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             Connecting You Directly With Your Neighbourhood

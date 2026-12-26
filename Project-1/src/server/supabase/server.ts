@@ -6,6 +6,17 @@ import { cookies } from "next/headers";
 import { getPublicEnv } from "../config/env";
 
 /**
+ * Cookie-free anon client for public, non-user-specific reads that can be
+ * safely cached across requests with `unstable_cache`. Subject to anon RLS.
+ */
+export function createPublicClient(): SupabaseClient {
+  const env = getPublicEnv();
+  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
  * Client for API callers that authenticate with `Authorization: Bearer <jwt>`
  * (the future Expo app and other NationX products). Still subject to RLS: the
  * token is forwarded to Postgres, which evaluates policies as that user.

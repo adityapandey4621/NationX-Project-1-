@@ -26,9 +26,13 @@ export interface AuthContext {
 export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   // Reading cookies opts every page that shows auth state into dynamic
   // rendering, so a signed-in header is never statically cached or shared.
-  await cookies();
+  const jar = await cookies();
   // Fail closed: without configuration nobody is authenticated.
   if (!isSupabaseConfigured()) return null;
+
+  // Fast path: skip GoTrue network round-trip when there is no Supabase auth cookie.
+  const hasAuthCookie = jar.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  if (!hasAuthCookie) return null;
 
   const db = await createRequestClient();
   const { data, error } = await db.auth.getUser();
